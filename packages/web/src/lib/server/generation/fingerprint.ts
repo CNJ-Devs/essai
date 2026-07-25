@@ -17,7 +17,7 @@ export function buildDraftRequestFingerprint({
 }: {
   generation: GenerationInput;
   model: string;
-  options: ProviderOptions;
+  options?: ProviderOptions;
   provider: Provider;
 }) {
   return buildRequestFingerprint({
@@ -54,13 +54,15 @@ export function buildTitleRequestFingerprint({
 
 export function assertMatchingRequestFingerprint(
   provided: RequestFingerprint | undefined,
-  computed: RequestFingerprint,
+  computed: RequestFingerprint | readonly RequestFingerprint[],
 ) {
   if (!provided) {
     return;
   }
 
-  if (provided !== computed) {
+  const candidates = Array.isArray(computed) ? computed : [computed];
+
+  if (!candidates.includes(provided)) {
     throw new GenerationRequestError(
       "invalid_request_fingerprint",
       "Request fingerprint does not match the request body.",
