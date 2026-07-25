@@ -52,22 +52,36 @@ export async function POST(request: Request) {
     const expiresAt = new Date(startedAt + input.ttlSeconds * 1000).toISOString();
     const preparedGenerations = await Promise.all(
       input.generations.map(async (generation) => {
-        const requestFingerprint = buildDraftRequestFingerprint({
+        const canonicalRequestFingerprint = buildDraftRequestFingerprint({
           generation,
           model,
           options: input.options,
           provider: input.provider,
         });
+        const requestFingerprintCandidates = [canonicalRequestFingerprint];
+
+        // Early mobile builds omitted empty options before calculating the
+        // fingerprint. Keep accepting that equivalent request shape.
+        if (Object.keys(input.options).length === 0) {
+          requestFingerprintCandidates.push(
+            buildDraftRequestFingerprint({
+              generation,
+              model,
+              provider: input.provider,
+            }),
+          );
+        }
 
         assertMatchingRequestFingerprint(
           generation.requestFingerprint,
-          requestFingerprint,
+          requestFingerprintCandidates,
         );
 
         return {
           existingRecord: await getGenerationRecord(generation.id),
           generation,
-          requestFingerprint,
+          requestFingerprint:
+            generation.requestFingerprint ?? canonicalRequestFingerprint,
         };
       }),
     );
